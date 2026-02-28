@@ -31,18 +31,85 @@ default wrong_count = 0
 init python:
     import os
 
-    def try_play_mattari():
-        candidates = [
-            "audio/mattari.ogg",
-            "audio/mattari.mp3",
-            "audio/mattari.wav",
-        ]
-        for c in candidates:
-            path = renpy.loader.transfn(c)
-            if os.path.exists(path):
-                renpy.music.play(c, channel="music", loop=True, fadein=0.5)
+    # def try_play_mattari():
+    #     candidates = [
+    #         "audio/mattari.ogg",
+    #         "audio/mattari.mp3",
+    #         "audio/mattari.wav",
+    #     ]
+    #     for c in candidates:
+    #         path = renpy.loader.transfn(c)
+    #         if os.path.exists(path):
+    #             renpy.music.play(c, channel="music", loop=True, fadein=0.5)
+    #             return True
+    #     return False
+    def set_scene(image_name, trans=dissolve, layer="master"):
+            # 1) Clear the layer (equivalent to: scene)
+            renpy.scene(layer=layer)
+            # 2) Show an image by its defined name (equivalent to: show <name>)
+            renpy.show(image_name, layer=layer)
+            # 3) Apply transition (equivalent to: with dissolve)
+            if trans:
+                renpy.with_statement(trans)
+
+    def play_music(music_file, music_vol=0.5):
+        if music_file:
+            renpy.music.play(music_file, fadein=3.0, loop=True, synchro_start=True, channel="music")
+            renpy.music.set_volume(music_vol, delay=0, channel="music")
+
+    # Stop background music
+    def stop_music():
+        renpy.music.stop(fadeout=3.0, channel="music")
+
+    def _safe_show(image_name, at_transform=None, layer="master"):
+        """
+        Shows an image only if it's defined; logs a note otherwise.
+        """
+        try:
+            # renpy.has_image works with tag names like "klein neutral"
+            if renpy.has_image(image_name):
+                if at_transform is not None:
+                    renpy.show(image_name, at_list=[at_transform], layer=layer)
+                else:
+                    renpy.show(image_name, layer=layer)
                 return True
-        return False
+            else:
+                renpy.log("-- Image not found: {}".format(image_name))
+                return False
+        except Exception as e:
+            renpy.log("-- Error showing '{}': {}".format(image_name, e))
+            return False
+
+    def show_left(new_character, initial_character):
+        renpy.hide(initial_character)
+        _safe_show(new_character, at_transform=left_side)
+
+    def show_center(new_character, initial_character):
+        renpy.hide(initial_character)
+        _safe_show(new_character, at_transform=center_side)
+
+    def show_right(new_character, initial_character):
+        renpy.hide(initial_character)
+        _safe_show(new_character, at_transform=right_side)
+
+    # ---- slide-on-entry helpers (transitions are applied with 'with', not in at_list)
+    def enter_from_left(image_name, at_transform=center_side):
+        if _safe_show(image_name, at_transform=at_transform):
+            renpy.with_statement(moveinleft)
+
+    def enter_from_right(image_name, at_transform=center_side):
+        if _safe_show(image_name, at_transform=at_transform):
+            renpy.with_statement(moveinright)
+
+    def exit_to_left(image_name):
+        if renpy.has_image(image_name):
+            renpy.hide(image_name)
+            renpy.with_statement(moveoutleft)
+
+    def exit_to_right(image_name):
+        if renpy.has_image(image_name):
+            renpy.hide(image_name)
+            renpy.with_statement(moveoutright)
 
     # (Part 2 will add more quiz helpers + question bank)
 
@@ -56,10 +123,15 @@ label start:
     # scene bg classroom
     # show fird at left
 
-    $ try_play_mattari()
+    $ play_music(mattari)
+
+    p "Alright, so I joined this program to improve my English"
+    p "It says to meet the teacher in this...ICT...class?"
+    p "This class seems weird though"
 
     f "Alright! Welcome to {b}Grammar Quest{/b}!"
-    f "I’m Fird — teacher by day, game developer by night."
+    p "HEY YOU SCARED ME! How did you just appear?"
+    f "Don't need to know. I’m Fird — teacher by day, game developer by night."
 
     p "Wait… game developer?"
     f "Yep. Education DLC included."
@@ -79,8 +151,10 @@ label start:
 
         if temp_name == "":
             f "So your name is… empty?"
+            p "Uhh"
             f "That’s powerful. But I can’t call you ' ' in dialogue."
             f "Try again, ghost-sama."
+            p "..."
             jump ask_name
         else:
             $ player_name = temp_name
@@ -107,14 +181,14 @@ label start:
 
     m "I AM NOT YOUR FRIEND."
     p "He sounds… angry."
-    f "That’s his normal voice."
+    f "Don't mind him. That’s his normal voice."
 
     m "YOU HAVEN’T PAID FOR THE COFFEE YET!"
-    f "We’ll talk about this later, Mad."
+    f "Too much info, Mad. We'll talk about that later"
     m "NO WE WON’T. I’M IN A CUPBOARD."
 
     p "Why is he in there?"
-    f "Long story."
+    f "Long story. You'll understand later."
 
     # Stakes hook
     f "Alright, [player_name]… here’s the deal."
@@ -194,15 +268,15 @@ label lesson_past_cont_check:
     f "Mini check!"
 
     menu:
-        "Which one is Past Continuous?":
-            "She was reading a book.":
-                f "✅ Correct. 'was reading' = was + verb-ing."
-            "She has read a book.":
-                f "❌ That’s Present Perfect. 'has read' uses a past participle."
-            "She read a book yesterday.":
-                f "❌ That’s Past Simple."
-            "She is reading yesterday.":
-                f "❌ 'is' is present; 'yesterday' needs past."
+        "Which one is Past Continuous?"
+        "She was reading a book.":
+            f "✅ Correct. 'was reading' = was + verb-ing."
+        "She has read a book.":
+            f "❌ That’s Present Perfect. 'has read' uses a past participle."
+        "She read a book yesterday.":
+            f "❌ That’s Past Simple."
+        "She is reading yesterday.":
+            f "❌ 'is' is present; 'yesterday' needs past."
 
     m "Mini check? Bro I’m in a cupboard."
     f "Study vibes, Mad."
@@ -238,15 +312,15 @@ label lesson_pres_perf_check:
     f "Mini check!"
 
     menu:
-        "Which sentence is Present Perfect?":
-            "I have eaten breakfast.":
-                f "✅ Correct. 'have eaten' = have + past participle."
-            "I was eating breakfast.":
-                f "❌ Past Continuous (was + -ing)."
-            "I ate breakfast yesterday.":
-                f "❌ Past Simple (finished time)."
-            "I eat breakfast yesterday.":
-                f "❌ Tense mismatch."
+        "Which sentence is Present Perfect?"
+        "I have eaten breakfast.":
+            f "✅ Correct. 'have eaten' = have + past participle."
+        "I was eating breakfast.":
+            f "❌ Past Continuous (was + -ing)."
+        "I ate breakfast yesterday.":
+            f "❌ Past Simple (finished time)."
+        "I eat breakfast yesterday.":
+            f "❌ Tense mismatch."
 
     m "Stop using my suffering as an example!"
     f "You’re contributing to education. Be proud."
@@ -284,15 +358,15 @@ label lesson_participle_check:
     f "Mini check!"
 
     menu:
-        "What is the past participle of 'see'?":
-            "seen":
-                f "✅ Correct! see / saw / seen."
-            "saw":
-                f "❌ That’s Past Simple."
-            "seed":
-                f "❌ Nice try. But no."
-            "seeing":
-                f "❌ That’s -ing form."
+        "What is the past participle of 'see'?"
+        "seen":
+            f "✅ Correct! see / saw / seen."
+        "saw":
+            f "❌ That’s Past Simple."
+        "seed":
+            f "❌ Nice try. But no."
+        "seeing":
+            f "❌ That’s -ing form."
 
     m "He’s making you powerful. Use your power to free me."
     f "Motivation methods vary."
